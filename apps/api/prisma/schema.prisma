@@ -1,0 +1,2029 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  ENGINEER
+  VIEWER
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum RepoProvider {
+  GITHUB
+  GITLAB
+  LOCAL
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  READY
+  FAILED
+}
+
+enum IntegrationProvider {
+  GITHUB
+  SENTRY
+  POSTHOG
+  VERCEL
+  PROMETHEUS
+  SLACK
+  OPENTELEMETRY
+  DOCKER
+  MCP
+}
+
+enum IntegrationStatus {
+  NOT_CONFIGURED
+  CONFIGURED
+  CONNECTING
+  CONNECTED
+  DEGRADED
+  ERROR
+  DISCONNECTED
+}
+
+enum ComponentType {
+  UI_COMPONENT
+  PAGE
+  API_ROUTE
+  CONTROLLER
+  SERVICE
+  MODEL
+  DATABASE
+  EXTERNAL_SERVICE
+  CONFIG
+}
+
+enum ArchLayer {
+  FRONTEND
+  API
+  DOMAIN
+  DATA
+  INFRA
+}
+
+enum RelationshipType {
+  CALLS
+  IMPORTS
+  ROUTES_TO
+  READS_WRITES
+  DEPENDS_ON
+  AUTHENTICATES
+}
+
+enum AgentSessionStatus {
+  PENDING
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AgentExecStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  TIMEOUT
+  CANCELLED
+}
+
+enum SourceModule {
+  CODE_INTELLIGENCE
+  OBSERVABILITY
+  SECURITY
+  QUALITY
+  PRODUCT_UX
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum FindingStatus {
+  OPEN
+  INVESTIGATING
+  TASK_CREATED
+  RESOLVED
+  DISMISSED
+}
+
+enum CertaintyLevel {
+  CONFIRMED
+  PROBABLE
+  HYPOTHESIS
+}
+
+enum RecommendationPriority {
+  P0
+  P1
+  P2
+  P3
+}
+
+enum RecommendationStatus {
+  PROPOSED
+  ACCEPTED
+  REJECTED
+  IMPLEMENTED
+}
+
+enum TaskStatus {
+  PENDING
+  PLANNING
+  EXECUTING
+  TESTING
+  AWAITING_APPROVAL
+  APPROVED
+  PR_OPENED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ChangeType {
+  CREATE
+  MODIFY
+  DELETE
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TestFramework {
+  JEST
+  VITEST
+  PYTEST
+  PLAYWRIGHT
+}
+
+enum TestSuiteType {
+  UNIT
+  INTEGRATION
+  API
+  E2E
+}
+
+enum TestValidity {
+  VALID
+  INVALID
+  UNVERIFIED
+}
+
+enum TestExecStatus {
+  QUEUED
+  RUNNING
+  PASSED
+  FAILED
+  ERROR
+}
+
+enum SecurityScanner {
+  SEMGREP
+  TRIVY
+  OSV
+  GITLEAKS
+  AI_AUTH_ANALYZER
+}
+
+enum SecurityStatus {
+  OPEN
+  TRIAGED
+  FIXED
+  FALSE_POSITIVE
+}
+
+enum TelemetrySourceType {
+  OPENTELEMETRY
+  SENTRY
+  POSTHOG
+  CUSTOM_API
+}
+
+enum TelemetrySourceStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
+enum ImprovementOutcome {
+  PENDING
+  SUCCESSFUL
+  PARTIALLY_SUCCESSFUL
+  UNSUCCESSFUL
+}
+
+enum ApprovalActionType {
+  CREATE_PR
+  MODIFY_FILES
+  RUN_SECURITY_SCAN
+  MERGE_PR
+  DEPLOY
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum PullRequestStatus {
+  OPEN
+  MERGED
+  CLOSED
+}
+
+enum WorkflowType {
+  REPO_ANALYSIS
+  SUPERVISOR_RUN
+  AUTONOMOUS_TASK
+  TEST_RUN
+  IMPROVEMENT_EVAL
+}
+
+enum WorkflowStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
+  avatarUrl    String?   @map("avatar_url")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  memberships      OrganizationMember[]
+  createdProjects  Project[]            @relation("ProjectCreator")
+  agentSessions    AgentSession[]       @relation("SessionInitiator")
+  createdTasks     EngineeringTask[]    @relation("TaskCreator")
+  decidedApprovals ApprovalRequest[]    @relation("ApprovalDecider")
+  pullRequests     PullRequest[]        @relation("PrCreator")
+  auditLogs        AuditLog[]           @relation("AuditActorUser")
+
+  @@map("users")
+}
+
+model Organization {
+  id               String   @id @default(uuid())
+  name             String
+  slug             String   @unique
+  planTier         PlanTier @default(FREE) @map("plan_tier")
+  retentionDays    Int      @default(90) @map("retention_days")
+  allowExternalLlm Boolean  @default(true) @map("allow_external_llm")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  members             OrganizationMember[]
+  projects            Project[]
+  integrations        Integration[]
+  integrationSyncRuns IntegrationSyncRun[]
+  integrationWebhooks IntegrationWebhook[]
+  integrationEvents   IntegrationEvent[]
+  mcpServers          MCPServer[]
+  mcpToolExecutions   MCPToolExecution[]
+  dataSourceSelections ProjectDataSourceSelection[]
+  knowledgeEntities   KnowledgeEntity[]
+  knowledgeRelations  KnowledgeRelationship[]
+  knowledgeIndexJobs  KnowledgeIndexSnapshot[]
+  engineeringMemories EngineeringMemory[]
+  auditLogs           AuditLog[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  userId         String   @map("user_id")
+  role           OrgRole  @default(ENGINEER)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Project {
+  id                     String        @id @default(uuid())
+  organizationId         String        @map("organization_id")
+  name                   String
+  slug                   String
+  description            String?
+  status                 ProjectStatus @default(ACTIVE)
+  autonomyLevel          Int           @default(3) @map("autonomy_level")
+  defaultBranch          String        @default("main") @map("default_branch")
+  healthScore            Float?        @map("health_score")
+  analysisMode           String        @default("SOURCE_CODE_ONLY") @map("analysis_mode")
+  onboardingStep         Int           @default(1) @map("onboarding_step")
+  onboardingCompletedAt  DateTime?     @map("onboarding_completed_at")
+  skippedOptionalSources Boolean       @default(false) @map("skipped_optional_sources")
+  createdById            String        @map("created_by")
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+
+  organization      Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy         User                       @relation("ProjectCreator", fields: [createdById], references: [id])
+  repositories      Repository[]
+  integrations      Integration[]
+  profiles          ApplicationProfile[]
+  components        ArchitectureComponent[]
+  relationships     ArchitectureRelationship[]
+  agentSessions     AgentSession[]
+  findings          EngineeringFinding[]
+  recommendations   Recommendation[]
+  tasks             EngineeringTask[]
+  testSuites        TestSuite[]
+  testExecutions    TestExecution[]
+  securityFindings  SecurityFinding[]
+  telemetrySources  TelemetrySource[]
+  performanceMetrics PerformanceMetric[]
+  improvementCycles ImprovementCycle[]
+  approvalRequests  ApprovalRequest[]
+  pullRequests       PullRequest[]
+  workflows          WorkflowExecution[]
+  auditLogs          AuditLog[]
+  improvementGoals   ImprovementGoal[]
+  improvementLoops   ImprovementLoop[]
+  loopExecutions     LoopExecution[]
+  loopEvents         LoopEvent[]
+  suggestions        Suggestion[]
+  solutionProposals  SolutionProposal[]
+  metricBaselines    MetricBaseline[]
+  metricDefinitions  MetricDefinition[]
+  metricObservations MetricObservation[]
+  metricCollections  MetricCollection[]
+  metricComparisons  MetricComparison[]
+  reflectionReports  ReflectionReport[]
+  integrationBindings IntegrationProjectBinding[]
+  integrationSyncRuns IntegrationSyncRun[]
+  integrationWebhooks IntegrationWebhook[]
+  integrationEvents   IntegrationEvent[]
+  mcpServers          MCPServer[]
+  mcpToolExecutions   MCPToolExecution[]
+  dataSourceSelections ProjectDataSourceSelection[]
+  knowledgeEntities    KnowledgeEntity[]
+  knowledgeRelations   KnowledgeRelationship[]
+  knowledgeIndexJobs   KnowledgeIndexSnapshot[]
+  engineeringMemories  EngineeringMemory[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("projects")
+}
+
+model Repository {
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  projectId      String       @map("project_id")
+  provider       RepoProvider @default(GITHUB)
+  externalRepoId String?      @map("external_repo_id")
+  owner          String
+  name           String
+  fullName       String       @map("full_name")
+  cloneUrl       String       @map("clone_url")
+  defaultBranch  String       @default("main") @map("default_branch")
+  lastCommitSha  String?      @map("last_commit_sha")
+  lastSyncedAt   DateTime?    @map("last_synced_at")
+  syncStatus     SyncStatus   @default(IDLE) @map("sync_status")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  project      Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  profiles     ApplicationProfile[]
+  pullRequests PullRequest[]
+
+  @@index([organizationId, projectId])
+  @@map("repositories")
+}
+
+model Integration {
+  id                   String              @id @default(uuid())
+  organizationId       String              @map("organization_id")
+  projectId            String?             @map("project_id")
+  provider             IntegrationProvider
+  displayName          String              @map("display_name")
+  status               IntegrationStatus   @default(CONFIGURED)
+  authMethod           String              @default("API_TOKEN") @map("auth_method")
+  credentialType       String              @default("TOKEN") @map("credential_type")
+  scopes               Json                @default("[]")
+  encryptedCredentials String?             @map("encrypted_credentials")
+  credentialsIv        String?             @map("credentials_iv")
+  credentialsTag       String?             @map("credentials_tag")
+  configJson           Json?               @map("config_json")
+  healthStatus         String              @default("NOT_CONFIGURED") @map("health_status")
+  healthDetails        Json?               @map("health_details")
+  lastVerifiedAt       DateTime?           @map("last_verified_at")
+  lastCheckedAt        DateTime?           @map("last_checked_at")
+  lastSyncedAt         DateTime?           @map("last_synced_at")
+  lastErrorCode        String?             @map("last_error_code")
+  lastErrorMessage     String?             @map("last_error_message")
+  metadata             Json?
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  organization     Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project          Project?                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  telemetrySources TelemetrySource[]
+  projectBindings  IntegrationProjectBinding[]
+  syncRuns         IntegrationSyncRun[]
+  webhooks         IntegrationWebhook[]
+  events           IntegrationEvent[]
+  mcpServers       MCPServer[]
+
+  @@index([organizationId, provider])
+  @@index([organizationId, status])
+  @@map("integrations")
+}
+
+model ApplicationProfile {
+  id                  String   @id @default(uuid())
+  organizationId      String   @map("organization_id")
+  projectId           String   @map("project_id")
+  repositoryId        String   @map("repository_id")
+  commitSha           String?  @map("commit_sha")
+  languages           Json
+  frameworks          Json
+  dependencies        Json
+  architectureSummary String   @map("architecture_summary")
+  architectureType    String   @map("architecture_type")
+  frontendModules     Json     @map("frontend_modules")
+  backendModules      Json     @map("backend_modules")
+  apiRoutes           Json     @map("api_routes")
+  databaseEntities    Json     @map("database_entities")
+  configFiles         Json     @map("config_files")
+  externalServices    Json     @map("external_services")
+  identifiedRisks     Json     @map("identified_risks")
+  diagramMermaid      String?  @map("diagram_mermaid")
+  analyzedAt          DateTime @default(now()) @map("analyzed_at")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  project       Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository    Repository                 @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  components    ArchitectureComponent[]
+  relationships ArchitectureRelationship[]
+
+  @@index([projectId, analyzedAt(sort: Desc)])
+  @@map("application_profiles")
+}
+
+model ArchitectureComponent {
+  id             String        @id @default(uuid())
+  organizationId String        @map("organization_id")
+  projectId      String        @map("project_id")
+  profileId      String        @map("profile_id")
+  componentType  ComponentType @map("component_type")
+  name           String
+  filePath       String?       @map("file_path")
+  symbolName     String?       @map("symbol_name")
+  layer          ArchLayer
+  metadata       Json?
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  project       Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  profile       ApplicationProfile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  outgoingEdges ArchitectureRelationship[] @relation("SourceComponent")
+  incomingEdges ArchitectureRelationship[] @relation("TargetComponent")
+
+  @@index([projectId, componentType])
+  @@index([projectId, filePath])
+  @@map("architecture_components")
+}
+
+model ArchitectureRelationship {
+  id                String           @id @default(uuid())
+  organizationId    String           @map("organization_id")
+  projectId         String           @map("project_id")
+  profileId         String           @map("profile_id")
+  sourceComponentId String           @map("source_component_id")
+  targetComponentId String           @map("target_component_id")
+  relationshipType  RelationshipType @map("relationship_type")
+  evidenceFile      String?          @map("evidence_file")
+  evidenceLine      Int?             @map("evidence_line")
+  confidence        Float            @default(1.0)
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  profile         ApplicationProfile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  sourceComponent ArchitectureComponent @relation("SourceComponent", fields: [sourceComponentId], references: [id], onDelete: Cascade)
+  targetComponent ArchitectureComponent @relation("TargetComponent", fields: [targetComponentId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, profileId])
+  @@map("architecture_relationships")
+}
+
+model AgentDefinition {
+  id               String   @id @default(uuid())
+  key              String   @unique
+  name             String
+  description      String
+  allowedTools     Json     @map("allowed_tools")
+  defaultModelTier String   @map("default_model_tier")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  sessions AgentSession[]
+
+  @@map("agent_definitions")
+}
+
+model AgentSession {
+  id                String             @id @default(uuid())
+  organizationId    String             @map("organization_id")
+  projectId         String             @map("project_id")
+  initiatedById     String             @map("initiated_by")
+  agentDefinitionId String?            @map("agent_definition_id")
+  goal              String
+  status            AgentSessionStatus @default(PENDING)
+  sharedContext     Json?              @map("shared_context")
+  finalSummary      String?            @map("final_summary")
+  startedAt         DateTime?          @map("started_at")
+  completedAt       DateTime?          @map("completed_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  project         Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  initiatedBy     User                 @relation("SessionInitiator", fields: [initiatedById], references: [id])
+  agentDefinition AgentDefinition?     @relation(fields: [agentDefinitionId], references: [id])
+  executions      AgentExecution[]
+  findings        EngineeringFinding[]
+  tasks           EngineeringTask[]
+  approvals       ApprovalRequest[]
+
+  @@index([organizationId, projectId, createdAt(sort: Desc)])
+  @@map("agent_sessions")
+}
+
+model AgentExecution {
+  id            String          @id @default(uuid())
+  organizationId String         @map("organization_id")
+  projectId     String          @map("project_id")
+  sessionId     String          @map("session_id")
+  agentKey      String          @map("agent_key")
+  taskId        String          @unique @map("task_id")
+  status        AgentExecStatus @default(QUEUED)
+  modelProvider String?         @map("model_provider")
+  modelName     String?         @map("model_name")
+  inputSummary  Json?           @map("input_summary")
+  outputSummary Json?           @map("output_summary")
+  evidenceRefs  Json?           @map("evidence_refs")
+  toolsInvoked  Json?           @map("tools_invoked")
+  tokenUsage    Json?           @map("token_usage")
+  durationMs    Int?            @map("duration_ms")
+  errorMessage  String?         @map("error_message")
+  startedAt     DateTime?       @map("started_at")
+  completedAt   DateTime?       @map("completed_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  session AgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("agent_executions")
+}
+
+model EngineeringFinding {
+  id                    String         @id @default(uuid())
+  organizationId        String         @map("organization_id")
+  projectId             String         @map("project_id")
+  sessionId             String?        @map("session_id")
+  sourceModule          SourceModule   @map("source_module")
+  category              String
+  severity              Severity
+  status                FindingStatus  @default(OPEN)
+  title                 String
+  description           String
+  technicalExplanation  String         @map("technical_explanation")
+  rootCauseHypothesis   String?        @map("root_cause_hypothesis")
+  affectedFile          String?        @map("affected_file")
+  startLine             Int?           @map("start_line")
+  endLine               Int?           @map("end_line")
+  evidence              Json
+  confidenceScore       Float          @map("confidence_score")
+  certaintyLevel        CertaintyLevel @map("certainty_level")
+  recommendedResolution String         @map("recommended_resolution")
+  estimatedImpact       String?        @map("estimated_impact")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  session           AgentSession?      @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  recommendations   Recommendation[]
+  tasks             EngineeringTask[]
+  improvementCycles ImprovementCycle[]
+
+  @@index([organizationId, projectId, severity, status])
+  @@map("engineering_findings")
+}
+
+model Recommendation {
+  id               String                 @id @default(uuid())
+  organizationId   String                 @map("organization_id")
+  projectId        String                 @map("project_id")
+  findingId        String?                @map("finding_id")
+  title            String
+  rationale        String
+  proposedApproach String                 @map("proposed_approach")
+  priority         RecommendationPriority @default(P1)
+  estimatedEffort  String?                @map("estimated_effort")
+  status           RecommendationStatus   @default(PROPOSED)
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  project Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  finding EngineeringFinding? @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  tasks   EngineeringTask[]
+
+  @@index([projectId, status])
+  @@map("recommendations")
+}
+
+model EngineeringTask {
+  id                  String     @id @default(uuid())
+  organizationId      String     @map("organization_id")
+  projectId           String     @map("project_id")
+  findingId           String?    @map("finding_id")
+  recommendationId    String?    @map("recommendation_id")
+  solutionProposalId  String?    @map("solution_proposal_id")
+  suggestionId        String?    @map("suggestion_id")
+  loopId              String?    @map("loop_id")
+  loopExecutionId     String?    @map("loop_execution_id")
+  sessionId           String?    @map("session_id")
+  assignedAgentKey    String     @default("engineering") @map("assigned_agent_key")
+  title               String
+  description         String
+  executionPlan       Json?      @map("execution_plan")
+  status              TaskStatus @default(PENDING)
+  branchName          String?    @map("branch_name")
+  baseCommitSha       String?    @map("base_commit_sha")
+  resultingCommitSha  String?    @map("resulting_commit_sha")
+  iterationCount      Int        @default(0) @map("iteration_count")
+  executionLogs       Json?      @map("execution_logs")
+  verificationReport  Json?      @map("verification_report")
+  explanation         String?
+  remainingRisks      Json?      @map("remaining_risks")
+  changedFilesSummary Json?      @map("changed_files_summary")
+  publishedAt         DateTime?  @map("published_at")
+  autonomyLevel       Int        @default(3) @map("autonomy_level")
+  sandboxId           String?    @map("sandbox_id")
+  errorDetails        String?    @map("error_details")
+  createdById         String     @map("created_by")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  finding           EngineeringFinding? @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  recommendation    Recommendation?     @relation(fields: [recommendationId], references: [id], onDelete: SetNull)
+  solutionProposal  SolutionProposal?   @relation(fields: [solutionProposalId], references: [id], onDelete: SetNull)
+  suggestion        Suggestion?         @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+  session           AgentSession?       @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  createdBy         User                @relation("TaskCreator", fields: [createdById], references: [id])
+  codeChanges       CodeChange[]
+  testExecutions    TestExecution[]
+  approvalRequests  ApprovalRequest[]
+  pullRequests      PullRequest[]
+  improvementCycles ImprovementCycle[]
+  reflectionReports ReflectionReport[]
+
+  @@index([organizationId, projectId, status])
+  @@index([solutionProposalId])
+  @@map("engineering_tasks")
+}
+
+model CodeChange {
+  id           String       @id @default(uuid())
+  organizationId String     @map("organization_id")
+  projectId    String       @map("project_id")
+  taskId       String       @map("task_id")
+  filePath     String       @map("file_path")
+  changeType   ChangeType   @map("change_type")
+  diffPatch    String       @map("diff_patch")
+  additions    Int          @default(0)
+  deletions    Int          @default(0)
+  reviewStatus ReviewStatus @default(PENDING) @map("review_status")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  task EngineeringTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("code_changes")
+}
+
+model TestSuite {
+  id                String        @id @default(uuid())
+  organizationId    String        @map("organization_id")
+  projectId         String        @map("project_id")
+  name              String
+  framework         TestFramework
+  suiteType         TestSuiteType @map("suite_type")
+  discoveredFromRepo Boolean      @default(false) @map("discovered_from_repo")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCases  TestCase[]
+  executions TestExecution[]
+
+  @@index([projectId])
+  @@map("test_suites")
+}
+
+model TestCase {
+  id                 String       @id @default(uuid())
+  organizationId     String       @map("organization_id")
+  projectId          String       @map("project_id")
+  suiteId            String       @map("suite_id")
+  name               String
+  filePath           String       @map("file_path")
+  requirementTested  String       @map("requirement_tested")
+  sourceEvidence     Json         @map("source_evidence")
+  generatedByAi      Boolean      @default(false) @map("generated_by_ai")
+  implementationCode String?      @map("implementation_code")
+  validityStatus     TestValidity @default(UNVERIFIED) @map("validity_status")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  suite      TestSuite       @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  executions TestExecution[]
+
+  @@index([suiteId])
+  @@map("test_cases")
+}
+
+model TestExecution {
+  id              String         @id @default(uuid())
+  organizationId  String         @map("organization_id")
+  projectId       String         @map("project_id")
+  suiteId         String?        @map("suite_id")
+  testCaseId      String?        @map("test_case_id")
+  taskId          String?        @map("task_id")
+  status          TestExecStatus @default(QUEUED)
+  totalTests      Int            @default(0) @map("total_tests")
+  passedTests     Int            @default(0) @map("passed_tests")
+  failedTests     Int            @default(0) @map("failed_tests")
+  skippedTests    Int            @default(0) @map("skipped_tests")
+  coveragePercent Float?         @map("coverage_percent")
+  failureAnalysis Json?          @map("failure_analysis")
+  artifactUri     String?        @map("artifact_uri")
+  durationMs      Int?           @map("duration_ms")
+  executedAt      DateTime       @default(now()) @map("executed_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  suite    TestSuite?       @relation(fields: [suiteId], references: [id], onDelete: SetNull)
+  testCase TestCase?        @relation(fields: [testCaseId], references: [id], onDelete: SetNull)
+  task     EngineeringTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, executedAt(sort: Desc)])
+  @@map("test_executions")
+}
+
+model SecurityFinding {
+  id                String          @id @default(uuid())
+  organizationId    String          @map("organization_id")
+  projectId         String          @map("project_id")
+  scanner           SecurityScanner
+  ruleId            String?         @map("rule_id")
+  cveId             String?         @map("cve_id")
+  severity          Severity
+  title             String
+  description       String
+  affectedComponent String          @map("affected_component")
+  filePath          String?         @map("file_path")
+  lineNumber        Int?            @map("line_number")
+  evidence          Json
+  remediation       String
+  status            SecurityStatus  @default(OPEN)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, severity, status])
+  @@map("security_findings")
+}
+
+model TelemetrySource {
+  id                String                @id @default(uuid())
+  organizationId    String                @map("organization_id")
+  projectId         String                @map("project_id")
+  integrationId     String?               @map("integration_id")
+  sourceType        TelemetrySourceType   @map("source_type")
+  endpointSlug      String                @unique @map("endpoint_slug")
+  status            TelemetrySourceStatus @default(ACTIVE)
+  anomalyThresholds Json?                 @map("anomaly_thresholds")
+  lastIngestedAt    DateTime?             @map("last_ingested_at")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  integration Integration?        @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  metrics     PerformanceMetric[]
+
+  @@index([projectId])
+  @@map("telemetry_sources")
+}
+
+model PerformanceMetric {
+  id                String   @id @default(uuid())
+  organizationId    String   @map("organization_id")
+  projectId         String   @map("project_id")
+  sourceId          String   @map("source_id")
+  metricName        String   @map("metric_name")
+  endpointOrService String   @map("endpoint_or_service")
+  p50Ms             Float?   @map("p50_ms")
+  p95Ms             Float?   @map("p95_ms")
+  p99Ms             Float?   @map("p99_ms")
+  errorRate         Float?   @map("error_rate")
+  requestCount      Int      @default(0) @map("request_count")
+  windowStart       DateTime @map("window_start")
+  windowEnd         DateTime @map("window_end")
+  isAnomalous       Boolean  @default(false) @map("is_anomalous")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source  TelemetrySource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, metricName, windowStart(sort: Desc)])
+  @@map("performance_metrics")
+}
+
+model ImprovementCycle {
+  id                     String             @id @default(uuid())
+  organizationId         String             @map("organization_id")
+  projectId              String             @map("project_id")
+  taskId                 String?            @map("task_id")
+  findingId              String?            @map("finding_id")
+  originalProblem        String             @map("original_problem")
+  baselineMetrics        Json               @map("baseline_metrics")
+  proposedSolution       String             @map("proposed_solution")
+  implementedChanges     Json               @map("implemented_changes")
+  testingEvidence        Json               @map("testing_evidence")
+  deploymentRef          String?            @map("deployment_ref")
+  postDeployMetrics      Json?              @map("post_deploy_metrics")
+  outcome                ImprovementOutcome @default(PENDING)
+  confidenceLevel        Float?             @map("confidence_level")
+  followupRecommendation String?            @map("followup_recommendation")
+  evaluatedAt            DateTime?          @map("evaluated_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  project Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task    EngineeringTask?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  finding EngineeringFinding? @relation(fields: [findingId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, outcome])
+  @@map("improvement_cycles")
+}
+
+model ApprovalRequest {
+  id               String             @id @default(uuid())
+  organizationId   String             @map("organization_id")
+  projectId        String             @map("project_id")
+  taskId           String?            @map("task_id")
+  sessionId        String?            @map("session_id")
+  actionType       ApprovalActionType @map("action_type")
+  summary          String
+  payloadPreview   Json?              @map("payload_preview")
+  status           ApprovalStatus     @default(PENDING)
+  requestedByAgent String             @map("requested_by_agent")
+  decidedById      String?            @map("decided_by")
+  decisionNote     String?            @map("decision_note")
+  decidedAt        DateTime?          @map("decided_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task      EngineeringTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  session   AgentSession?    @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  decidedBy User?            @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@map("approval_requests")
+}
+
+model PullRequest {
+  id               String            @id @default(uuid())
+  organizationId   String            @map("organization_id")
+  projectId        String            @map("project_id")
+  repositoryId     String            @map("repository_id")
+  taskId           String?           @map("task_id")
+  externalPrNumber Int               @map("external_pr_number")
+  title            String
+  body             String?
+  headBranch       String            @map("head_branch")
+  baseBranch       String            @map("base_branch")
+  prUrl            String            @map("pr_url")
+  status           PullRequestStatus @default(OPEN)
+  createdByUserId  String?           @map("created_by_user_id")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository    Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  task          EngineeringTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdByUser User?            @relation("PrCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status])
+  @@map("pull_requests")
+}
+
+model WorkflowExecution {
+  id                 String         @id @default(uuid())
+  organizationId     String         @map("organization_id")
+  projectId          String         @map("project_id")
+  workflowType       WorkflowType   @map("workflow_type")
+  temporalWorkflowId String?        @map("temporal_workflow_id")
+  temporalRunId      String?        @map("temporal_run_id")
+  status             WorkflowStatus @default(QUEUED)
+  currentStep        String?        @map("current_step")
+  retryCount         Int            @default(0) @map("retry_count")
+  timeoutSeconds     Int            @default(300) @map("timeout_seconds")
+  errorMessage       String?        @map("error_message")
+  startedAt          DateTime?      @map("started_at")
+  completedAt        DateTime?      @map("completed_at")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, status])
+  @@map("workflow_executions")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String?  @map("project_id")
+  actorUserId    String?  @map("actor_user_id")
+  actorAgentKey  String?  @map("actor_agent_key")
+  action         String
+  resourceType   String   @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  ipAddress      String?  @map("ip_address")
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  actorUser    User?        @relation("AuditActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+enum LoopStatus {
+  DRAFT
+  ACTIVE
+  MONITORING
+  ISSUE_DETECTED
+  INVESTIGATING
+  SOLUTION_PENDING
+  BUILDING
+  TESTING
+  AWAITING_APPROVAL
+  PR_OPEN
+  DEPLOYMENT_PENDING
+  DEPLOYMENT_TRACKING
+  REFLECTION_PENDING
+  REFLECTING
+  REFLECTION_COMPLETED
+  SUCCESSFUL
+  PAUSED
+  FAILED
+  ARCHIVED
+}
+
+enum GoalCategory {
+  LATENCY
+  ERROR_RATE
+  SECURITY
+  TEST_COVERAGE
+  CONVERSION
+  ACCESSIBILITY
+  RELIABILITY
+  CODE_QUALITY
+}
+
+enum SuggestionStatus {
+  OPEN
+  ACCEPTED
+  DISMISSED
+  IMPLEMENTED
+}
+
+enum SolutionComplexity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SolutionStatus {
+  GENERATED
+  VALIDATING
+  READY_FOR_REVIEW
+  RECOMMENDED
+  PROPOSED
+  SELECTED
+  REJECTED
+  SUPERSEDED
+  IMPLEMENTED
+}
+
+enum SolutionValidationStatus {
+  VERIFIED_APPROACH
+  PROBABLE_APPROACH
+  HYPOTHETICAL_APPROACH
+}
+
+model ImprovementGoal {
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  projectId      String       @map("project_id")
+  name           String
+  description    String?
+  category       GoalCategory @default(LATENCY)
+  objective      String
+  successMetrics Json         @map("success_metrics")
+  baselineValues  Json         @map("baseline_values")
+  targetValues    Json         @map("target_values")
+  isActive        Boolean      @default(true) @map("is_active")
+  metricName      String?      @map("metric_name")
+  direction       String?
+  currentValue    Float?       @map("current_value")
+  progressPercent Float?       @map("progress_percent")
+  lastEvaluatedAt DateTime?    @map("last_evaluated_at")
+  achievedAt      DateTime?    @map("achieved_at")
+  achievedSummary String?      @map("achieved_summary")
+  createdById     String       @map("created_by")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  loops             ImprovementLoop[]
+  suggestions       Suggestion[]
+  metricBaselines   MetricBaseline[]
+  reflectionReports ReflectionReport[]
+
+  @@index([organizationId, projectId, isActive])
+  @@map("improvement_goals")
+}
+
+model ImprovementLoop {
+  id                 String     @id @default(uuid())
+  organizationId     String     @map("organization_id")
+  projectId          String     @map("project_id")
+  goalId             String     @map("goal_id")
+  name               String
+  description        String?
+  status             LoopStatus @default(DRAFT)
+  monitoringConfig   Json       @map("monitoring_config")
+  triggerConfig      Json       @map("trigger_config")
+  scheduleCron       String     @default("*/15 * * * *") @map("schedule_cron")
+  scheduleEnabled    Boolean    @default(true) @map("schedule_enabled")
+  nextScheduledAt    DateTime?  @map("next_scheduled_at")
+  archivedAt         DateTime?  @map("archived_at")
+  responsibleAgents  Json       @map("responsible_agents")
+  executionPolicy    Json       @map("execution_policy")
+  approvalPolicy     Json       @map("approval_policy")
+  budgetConfig       Json       @default("{}") @map("budget_config")
+  budgetUsage        Json       @default("{}") @map("budget_usage")
+  healthStatus       String     @default("HEALTHY") @map("health_status")
+  temporalWorkflowId String?    @map("temporal_workflow_id")
+  lastCheckedAt      DateTime?  @map("last_checked_at")
+  lastTriggeredAt    DateTime?  @map("last_triggered_at")
+  createdById        String     @map("created_by")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  goal        ImprovementGoal  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  executions        LoopExecution[]
+  events            LoopEvent[]
+  suggestions       Suggestion[]
+  baselines         MetricBaseline[]
+  metricComparisons MetricComparison[]
+  reflectionReports ReflectionReport[]
+
+  @@index([organizationId, projectId, status])
+  @@map("improvement_loops")
+}
+
+model LoopExecution {
+  id                 String     @id @default(uuid())
+  organizationId     String     @map("organization_id")
+  projectId          String     @map("project_id")
+  loopId             String     @map("loop_id")
+  triggerSource      String     @map("trigger_source")
+  status             LoopStatus @default(ISSUE_DETECTED)
+  baselineSnapshot   Json?      @map("baseline_snapshot")
+  observedMetrics    Json?      @map("observed_metrics")
+  selectedSolutionId String?    @map("selected_solution_id")
+  taskId             String?    @map("task_id")
+  pullRequestId      String?    @map("pull_request_id")
+  improvementCycleId String?    @map("improvement_cycle_id")
+  currentStage       String?    @map("current_stage")
+  stageCheckpoints   Json       @default("{}") @map("stage_checkpoints")
+  coalescedEventIds  Json       @default("[]") @map("coalesced_event_ids")
+  triggerPayload     Json?      @map("trigger_payload")
+  cancelledAt        DateTime?  @map("cancelled_at")
+  startedAt          DateTime   @default(now()) @map("started_at")
+  completedAt        DateTime?  @map("completed_at")
+  errorMessage       String?    @map("error_message")
+  createdAt          DateTime   @default(now()) @map("created_at")
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  loop              ImprovementLoop    @relation(fields: [loopId], references: [id], onDelete: Cascade)
+  events            LoopEvent[]
+  suggestions       Suggestion[]
+  metricBaselines   MetricBaseline[]
+  metricComparisons MetricComparison[]
+  reflectionReports ReflectionReport[]
+
+  @@index([loopId, createdAt(sort: Desc)])
+  @@map("loop_executions")
+}
+
+model LoopEvent {
+  id             String      @id @default(uuid())
+  organizationId String      @map("organization_id")
+  projectId      String      @map("project_id")
+  loopId         String      @map("loop_id")
+  executionId    String?     @map("execution_id")
+  eventType      String      @map("event_type")
+  fromStatus     LoopStatus? @map("from_status")
+  toStatus       LoopStatus? @map("to_status")
+  actorType      String      @default("SYSTEM") @map("actor_type")
+  actorId        String?     @map("actor_id")
+  summary        String
+  payload        Json?
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  loop      ImprovementLoop @relation(fields: [loopId], references: [id], onDelete: Cascade)
+  execution LoopExecution?  @relation(fields: [executionId], references: [id], onDelete: SetNull)
+
+  @@index([loopId, createdAt(sort: Desc)])
+  @@map("loop_events")
+}
+
+model Suggestion {
+  id                 String           @id @default(uuid())
+  organizationId     String           @map("organization_id")
+  projectId          String           @map("project_id")
+  goalId             String?          @map("goal_id")
+  loopId             String?          @map("loop_id")
+  executionId        String?          @map("execution_id")
+  sourceType         String           @map("source_type")
+  dedupeKey          String           @map("dedupe_key")
+  problemStatement   String           @map("problem_statement")
+  supportingEvidence Json             @map("supporting_evidence")
+  evidenceRefs       Json?            @map("evidence_refs")
+  affectedComponents Json             @map("affected_components")
+  severity           Severity
+  certaintyLevel     CertaintyLevel   @default(PROBABLE) @map("certainty_level")
+  confidence         Float
+  expectedImpact     String           @map("expected_impact")
+  relevantMetric     String           @map("relevant_metric")
+  priorityScore      Float            @default(0) @map("priority_score")
+  recommendedAction  String           @map("recommended_action")
+  status             SuggestionStatus @default(OPEN)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  goal      ImprovementGoal?   @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  loop      ImprovementLoop?   @relation(fields: [loopId], references: [id], onDelete: SetNull)
+  execution LoopExecution?     @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  solutions SolutionProposal[]
+  tasks     EngineeringTask[]
+
+  @@unique([projectId, dedupeKey])
+  @@index([organizationId, projectId, status, priorityScore(sort: Desc)])
+  @@index([projectId, goalId, certaintyLevel])
+  @@map("suggestions")
+}
+
+model SolutionProposal {
+  id                      String                   @id @default(uuid())
+  organizationId          String                   @map("organization_id")
+  projectId               String                   @map("project_id")
+  suggestionId            String                   @map("suggestion_id")
+  loopId                  String?                  @map("loop_id")
+  executionId             String?                  @map("execution_id")
+  version                 Int                      @default(1)
+  category                String                   @default("MINIMAL_CORRECTION")
+  title                   String
+  proposedImplementation  String                   @map("proposed_implementation")
+  expectedOutcome         String                   @map("expected_outcome")
+  technicalApproach       String                   @map("technical_approach")
+  rootCauseAddressed      String                   @default("") @map("root_cause_addressed")
+  affectedComponents      Json                     @default("[]") @map("affected_components")
+  affectedFiles           Json                     @map("affected_files")
+  implementationSteps     Json                     @default("[]") @map("implementation_steps")
+  implementationScope     String                   @map("implementation_scope")
+  estimatedEffort         String                   @default("MEDIUM") @map("estimated_effort")
+  complexity              SolutionComplexity       @default(MEDIUM)
+  implementationRisk      String                   @default("MEDIUM") @map("implementation_risk")
+  regressionRisk          String                   @default("MEDIUM") @map("regression_risk")
+  maintainabilityImpact   String                   @default("NEUTRAL") @map("maintainability_impact")
+  scalabilityImpact       String                   @default("NEUTRAL") @map("scalability_impact")
+  securityImpact          String                   @default("NEUTRAL") @map("security_impact")
+  risks                   Json
+  dependencies            Json
+  prerequisites           Json                     @default("[]")
+  assumptions             Json                     @default("[]")
+  limitations             Json                     @default("[]")
+  supportingEvidenceRefs  Json                     @default("[]") @map("supporting_evidence_refs")
+  testingStrategy         String                   @map("testing_strategy")
+  expectedMetricDelta     Json                     @map("expected_metric_delta")
+  confidenceScore         Float                    @default(0.75) @map("confidence_score")
+  validationStatus        SolutionValidationStatus @default(PROBABLE_APPROACH) @map("validation_status")
+  validationNotes         Json?                    @map("validation_notes")
+  comparisonScore         Float?                   @map("comparison_score")
+  comparisonMetadata      Json?                    @map("comparison_metadata")
+  isRecommended           Boolean                  @default(false) @map("is_recommended")
+  recommendationRationale String?                  @map("recommendation_rationale")
+  singleSolutionReason    String?                  @map("single_solution_reason")
+  status                  SolutionStatus           @default(PROPOSED)
+  selectedById            String?                  @map("selected_by")
+  selectedAt              DateTime?                @map("selected_at")
+  rejectedReason          String?                  @map("rejected_reason")
+  createdAt               DateTime                 @default(now()) @map("created_at")
+  updatedAt               DateTime                 @updatedAt @map("updated_at")
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  suggestion        Suggestion         @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  tasks             EngineeringTask[]
+  reflectionReports ReflectionReport[]
+
+  @@index([suggestionId, version, status])
+  @@index([organizationId, projectId, status])
+  @@map("solution_proposals")
+}
+
+enum MetricCategory {
+  PERFORMANCE
+  RELIABILITY
+  PRODUCT_UX
+  ENGINEERING_QUALITY
+  INFRASTRUCTURE
+}
+
+enum MetricDirection {
+  LOWER_IS_BETTER
+  HIGHER_IS_BETTER
+  TARGET_RANGE
+  INFORMATIONAL
+}
+
+enum BaselineStatus {
+  CAPTURED
+  INSUFFICIENT_DATA
+  BASELINE_UNAVAILABLE
+}
+
+enum MetricComparisonStatus {
+  IMPROVED
+  REGRESSED
+  UNCHANGED
+  MIXED
+  INCONCLUSIVE
+  INSUFFICIENT_DATA
+  BASELINE_UNAVAILABLE
+  POST_DEPLOYMENT_DATA_PENDING
+}
+
+enum ImplementationOutcome {
+  SUCCESSFUL
+  PARTIALLY_SUCCESSFUL
+  FAILED
+  NOT_VERIFIED
+}
+
+enum TechnicalOutcome {
+  PASSED
+  PARTIALLY_PASSED
+  FAILED
+  INCONCLUSIVE
+}
+
+enum DeploymentOutcome {
+  DEPLOYED
+  NOT_DEPLOYED
+  DEPLOYMENT_FAILED
+  ROLLED_BACK
+  UNKNOWN
+}
+
+enum ProductOutcome {
+  IMPROVED
+  PARTIALLY_IMPROVED
+  NO_MEASURABLE_IMPROVEMENT
+  REGRESSED
+  MIXED
+  INCONCLUSIVE
+  PENDING_DATA
+  PRODUCT_IMPACT_UNVERIFIED
+  NOT_APPLICABLE
+}
+
+enum OverallReflectionOutcome {
+  SUCCESSFUL_IMPROVEMENT
+  TECHNICALLY_SUCCESSFUL_PRODUCT_IMPACT_UNVERIFIED
+  PARTIAL_SUCCESS
+  NO_MEASURABLE_IMPROVEMENT
+  REGRESSION_DETECTED
+  FAILED_IMPLEMENTATION
+  AWAITING_DEPLOYMENT
+  AWAITING_METRICS
+  INSUFFICIENT_EVIDENCE
+}
+
+enum ReflectionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  AWAITING_DEPLOYMENT
+  AWAITING_METRICS
+}
+
+enum ReflectionFindingType {
+  IMPROVEMENT_EVIDENCE
+  REGRESSION
+  RISK
+  FOLLOW_UP
+}
+
+model MetricDefinition {
+  id              String          @id @default(uuid())
+  organizationId  String          @map("organization_id")
+  projectId       String          @map("project_id")
+  name            String
+  displayName     String          @map("display_name")
+  description     String?
+  category        MetricCategory  @default(PERFORMANCE)
+  unit            String          @default("ms")
+  dataType        String          @default("FLOAT") @map("data_type")
+  aggregationType String          @default("AVG") @map("aggregation_type")
+  direction       MetricDirection @default(LOWER_IS_BETTER)
+  thresholdConfig Json?           @map("threshold_config")
+  metadata        Json?
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  observations MetricObservation[]
+  baselines    MetricBaseline[]
+  comparisons  MetricComparison[]
+
+  @@unique([projectId, name])
+  @@index([organizationId, projectId, category])
+  @@map("metric_definitions")
+}
+
+model MetricObservation {
+  id                 String   @id @default(uuid())
+  organizationId     String   @map("organization_id")
+  projectId          String   @map("project_id")
+  metricDefinitionId String   @map("metric_definition_id")
+  value              Float
+  timestamp          DateTime @default(now())
+  source             String   @default("INTERNAL")
+  environment        String   @default("production")
+  tags               Json?
+  dimensions         Json?
+  dedupeKey          String?  @map("dedupe_key")
+  metadata           Json?
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  metricDefinition MetricDefinition @relation(fields: [metricDefinitionId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, dedupeKey])
+  @@index([projectId, metricDefinitionId, environment, timestamp(sort: Desc)])
+  @@map("metric_observations")
+}
+
+model MetricCollection {
+  id               String    @id @default(uuid())
+  organizationId   String    @map("organization_id")
+  projectId        String    @map("project_id")
+  provider         String
+  environment      String    @default("production")
+  status           String    @default("COMPLETED")
+  startedAt        DateTime  @default(now()) @map("started_at")
+  completedAt      DateTime? @map("completed_at")
+  recordsCollected Int       @default(0) @map("records_collected")
+  errorMessage     String?   @map("error_message")
+  metadata         Json?
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, createdAt(sort: Desc)])
+  @@map("metric_collections")
+}
+
+model MetricBaseline {
+  id                 String         @id @default(uuid())
+  organizationId     String         @map("organization_id")
+  projectId          String         @map("project_id")
+  goalId             String?        @map("goal_id")
+  loopId             String?        @map("loop_id")
+  executionId        String?        @map("execution_id")
+  metricDefinitionId String?        @map("metric_definition_id")
+  metricName         String         @map("metric_name")
+  endpointOrService  String         @map("endpoint_or_service")
+  baselineValue      Float?         @map("baseline_value")
+  unit               String         @default("ms")
+  sampleSize         Int            @default(0) @map("sample_size")
+  aggregationType    String         @default("AVG") @map("aggregation_type")
+  percentile         Int?
+  source             String         @default("INTERNAL")
+  environment        String         @default("production")
+  status             BaselineStatus @default(CAPTURED)
+  metadata           Json?
+  windowStart        DateTime       @map("window_start")
+  windowEnd          DateTime       @map("window_end")
+  capturedAt         DateTime       @default(now()) @map("captured_at")
+
+  project          Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  goal             ImprovementGoal?   @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  loop             ImprovementLoop?   @relation(fields: [loopId], references: [id], onDelete: SetNull)
+  execution        LoopExecution?     @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  metricDefinition MetricDefinition?  @relation(fields: [metricDefinitionId], references: [id], onDelete: SetNull)
+  comparisons      MetricComparison[]
+
+  @@index([projectId, metricName, capturedAt(sort: Desc)])
+  @@index([executionId, metricName])
+  @@map("metric_baselines")
+}
+
+model MetricComparison {
+  id                    String                 @id @default(uuid())
+  organizationId        String                 @map("organization_id")
+  projectId             String                 @map("project_id")
+  metricDefinitionId    String                 @map("metric_definition_id")
+  baselineId            String?                @map("baseline_id")
+  improvementLoopId     String?                @map("improvement_loop_id")
+  loopExecutionId       String?                @map("loop_execution_id")
+  beforeValue           Float?                 @map("before_value")
+  afterValue            Float?                 @map("after_value")
+  beforeSampleSize      Int                    @default(0) @map("before_sample_size")
+  afterSampleSize       Int                    @default(0) @map("after_sample_size")
+  absoluteChange        Float?                 @map("absolute_change")
+  percentageChange      Float?                 @map("percentage_change")
+  percentagePointChange Float?                 @map("percentage_point_change")
+  direction             MetricDirection
+  comparisonStatus      MetricComparisonStatus @map("comparison_status")
+  confidence            Float                  @default(0.0)
+  statisticalNotes      Json?                  @map("statistical_notes")
+  measurementWindow     String?                @map("measurement_window")
+  environment           String                 @default("production")
+  evidenceRefs          Json?                  @map("evidence_refs")
+  createdAt             DateTime               @default(now()) @map("created_at")
+
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  metricDefinition MetricDefinition @relation(fields: [metricDefinitionId], references: [id], onDelete: Cascade)
+  baseline         MetricBaseline?  @relation(fields: [baselineId], references: [id], onDelete: SetNull)
+  improvementLoop  ImprovementLoop? @relation(fields: [improvementLoopId], references: [id], onDelete: SetNull)
+  loopExecution    LoopExecution?   @relation(fields: [loopExecutionId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, projectId, createdAt(sort: Desc)])
+  @@index([loopExecutionId])
+  @@map("metric_comparisons")
+}
+
+model ReflectionReport {
+  id                    String                   @id @default(uuid())
+  organizationId        String                   @map("organization_id")
+  projectId             String                   @map("project_id")
+  improvementGoalId     String?                  @map("improvement_goal_id")
+  improvementLoopId     String?                  @map("improvement_loop_id")
+  loopExecutionId       String?                  @map("loop_execution_id")
+  engineeringTaskId     String?                  @map("engineering_task_id")
+  solutionProposalId    String?                  @map("solution_proposal_id")
+  status                ReflectionStatus         @default(COMPLETED)
+  generationMode        String                   @default("DETERMINISTIC") @map("generation_mode")
+  implementationOutcome ImplementationOutcome    @map("implementation_outcome")
+  technicalOutcome      TechnicalOutcome         @map("technical_outcome")
+  deploymentOutcome     DeploymentOutcome        @map("deployment_outcome")
+  productOutcome        ProductOutcome           @map("product_outcome")
+  overallOutcome        OverallReflectionOutcome @map("overall_outcome")
+  confidence            Float                    @default(0.0)
+  summary               String
+  evidence              Json
+  metricComparisonIds   Json                     @default("[]") @map("metric_comparison_ids")
+  identifiedRegressions Json                     @default("[]") @map("identified_regressions")
+  remainingRisks        Json                     @default("[]") @map("remaining_risks")
+  recommendations       Json                     @default("[]")
+  limitations           Json                     @default("[]")
+  createdAt             DateTime                 @default(now()) @map("created_at")
+  updatedAt             DateTime                 @updatedAt @map("updated_at")
+
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  improvementGoal  ImprovementGoal?    @relation(fields: [improvementGoalId], references: [id], onDelete: SetNull)
+  improvementLoop  ImprovementLoop?    @relation(fields: [improvementLoopId], references: [id], onDelete: SetNull)
+  loopExecution    LoopExecution?      @relation(fields: [loopExecutionId], references: [id], onDelete: SetNull)
+  engineeringTask  EngineeringTask?    @relation(fields: [engineeringTaskId], references: [id], onDelete: SetNull)
+  solutionProposal SolutionProposal?   @relation(fields: [solutionProposalId], references: [id], onDelete: SetNull)
+  findings         ReflectionFinding[]
+
+  @@index([organizationId, projectId, createdAt(sort: Desc)])
+  @@index([improvementLoopId, createdAt(sort: Desc)])
+  @@index([loopExecutionId])
+  @@map("reflection_reports")
+}
+
+model ReflectionFinding {
+  id                 String                @id @default(uuid())
+  organizationId     String                @map("organization_id")
+  projectId          String                @map("project_id")
+  reflectionReportId String                @map("reflection_report_id")
+  findingType        ReflectionFindingType @map("finding_type")
+  severity           Severity              @default(MEDIUM)
+  title              String
+  description        String
+  metricName         String?               @map("metric_name")
+  beforeValue        Float?                @map("before_value")
+  afterValue         Float?                @map("after_value")
+  observedChange     String?               @map("observed_change")
+  expectedThreshold  String?               @map("expected_threshold")
+  evidenceSource     String?               @map("evidence_source")
+  evidenceRefs       Json?                 @map("evidence_refs")
+  confidence         Float                 @default(0.0)
+  recommendation     String?
+  metadata           Json?
+  createdAt          DateTime              @default(now()) @map("created_at")
+
+  reflectionReport ReflectionReport @relation(fields: [reflectionReportId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, findingType, severity])
+  @@map("reflection_findings")
+}
+
+// ============================================================
+// Phase H — Integrations, Webhooks, Sync Engine & MCP Ecosystem
+// ============================================================
+
+model IntegrationProjectBinding {
+  id                String    @id @default(uuid())
+  organizationId    String    @map("organization_id")
+  projectId         String    @map("project_id")
+  integrationId     String    @map("integration_id")
+  externalProjectId String?   @map("external_project_id")
+  environment       String    @default("production")
+  syncConfig        Json      @default("{}") @map("sync_config")
+  cursorState       Json      @default("{}") @map("cursor_state")
+  isEnabled         Boolean   @default(true) @map("is_enabled")
+  lastSyncedAt      DateTime? @map("last_synced_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, projectId])
+  @@index([organizationId, projectId])
+  @@map("integration_project_bindings")
+}
+
+model IntegrationSyncRun {
+  id                  String    @id @default(uuid())
+  organizationId      String    @map("organization_id")
+  projectId           String?   @map("project_id")
+  integrationId       String    @map("integration_id")
+  provider            String
+  mode                String    @default("INCREMENTAL")
+  status              String    @default("RUNNING")
+  cursorBefore        Json?     @map("cursor_before")
+  cursorAfter         Json?     @map("cursor_after")
+  recordsFetched      Int       @default(0) @map("records_fetched")
+  recordsNormalized   Int       @default(0) @map("records_normalized")
+  recordsDeduplicated Int       @default(0) @map("records_deduplicated")
+  attemptCount        Int       @default(1) @map("attempt_count")
+  nextRetryAt         DateTime? @map("next_retry_at")
+  rateLimitResetAt    DateTime? @map("rate_limit_reset_at")
+  errorCode           String?   @map("error_code")
+  errorMessage        String?   @map("error_message")
+  metadata            Json?
+  startedAt           DateTime  @default(now()) @map("started_at")
+  completedAt         DateTime? @map("completed_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, integrationId, startedAt(sort: Desc)])
+  @@index([projectId, status])
+  @@map("integration_sync_runs")
+}
+
+model IntegrationWebhook {
+  id                String    @id @default(uuid())
+  organizationId    String    @map("organization_id")
+  projectId         String?   @map("project_id")
+  integrationId     String    @map("integration_id")
+  provider          String
+  endpointUrl       String    @map("endpoint_url")
+  externalWebhookId String?   @map("external_webhook_id")
+  subscribedEvents  Json      @default("[]") @map("subscribed_events")
+  secretHint        String?   @map("secret_hint")
+  encryptedSecret   String?   @map("encrypted_secret")
+  secretIv          String?   @map("secret_iv")
+  secretTag         String?   @map("secret_tag")
+  status            String    @default("ACTIVE")
+  lastDeliveryAt    DateTime? @map("last_delivery_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  integration  Integration        @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  events       IntegrationEvent[]
+
+  @@index([organizationId, integrationId])
+  @@index([provider, status])
+  @@map("integration_webhooks")
+}
+
+model IntegrationEvent {
+  id                String    @id @default(uuid())
+  organizationId    String    @map("organization_id")
+  projectId         String?   @map("project_id")
+  integrationId     String?   @map("integration_id")
+  webhookId         String?   @map("webhook_id")
+  provider          String
+  eventType         String    @map("event_type")
+  externalEventId   String?   @map("external_event_id")
+  dedupeKey         String    @map("dedupe_key")
+  environment       String    @default("production")
+  resourceType      String?   @map("resource_type")
+  resourceId        String?   @map("resource_id")
+  severity          String?
+  status            String    @default("RECEIVED")
+  signatureValid    Boolean?  @map("signature_valid")
+  retryCount        Int       @default(0) @map("retry_count")
+  nextRetryAt       DateTime? @map("next_retry_at")
+  errorCode         String?   @map("error_code")
+  errorMessage      String?   @map("error_message")
+  normalizedData    Json      @default("{}") @map("normalized_data")
+  redactedPayload   Json?     @map("redacted_payload")
+  occurredAt        DateTime  @default(now()) @map("occurred_at")
+  receivedAt        DateTime  @default(now()) @map("received_at")
+  processedAt       DateTime? @map("processed_at")
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  integration  Integration?        @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  webhook      IntegrationWebhook? @relation(fields: [webhookId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, provider, dedupeKey])
+  @@index([organizationId, projectId, receivedAt(sort: Desc)])
+  @@index([integrationId, status])
+  @@map("integration_events")
+}
+
+model MCPServer {
+  id                String    @id @default(uuid())
+  organizationId    String    @map("organization_id")
+  projectId         String?   @map("project_id")
+  integrationId     String?   @map("integration_id")
+  name              String
+  transport         String    @default("HTTP")
+  endpointUrl       String?   @map("endpoint_url")
+  status            String    @default("CONFIGURED")
+  authMetadata      Json      @default("{}") @map("auth_metadata")
+  allowlistEnabled  Boolean   @default(true) @map("allowlist_enabled")
+  lastDiscoveredAt  DateTime? @map("last_discovered_at")
+  lastHealthCheckAt DateTime? @map("last_health_check_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  integration  Integration?       @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  tools        MCPTool[]
+  executions   MCPToolExecution[]
+
+  @@index([organizationId, projectId])
+  @@map("mcp_servers")
+}
+
+model MCPTool {
+  id                   String   @id @default(uuid())
+  organizationId       String   @map("organization_id")
+  serverId             String   @map("server_id")
+  name                 String
+  displayName          String?  @map("display_name")
+  description          String?
+  inputSchema          Json     @default("{}") @map("input_schema")
+  isEnabled            Boolean  @default(true) @map("is_enabled")
+  isAllowed            Boolean  @default(true) @map("is_allowed")
+  requiresConfirmation Boolean  @default(true) @map("requires_confirmation")
+  permissionScope      String   @default("READ") @map("permission_scope")
+  metadata             Json?
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  server     MCPServer          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  executions MCPToolExecution[]
+
+  @@unique([serverId, name])
+  @@index([organizationId, isEnabled, isAllowed])
+  @@map("mcp_tools")
+}
+
+model MCPToolExecution {
+  id           String   @id @default(uuid())
+  organizationId String @map("organization_id")
+  projectId    String?  @map("project_id")
+  serverId     String   @map("server_id")
+  toolId       String   @map("tool_id")
+  actorUserId  String?  @map("actor_user_id")
+  status       String   @default("COMPLETED")
+  inputPayload Json     @default("{}") @map("input_payload")
+  outputData   Json?    @map("output_data")
+  errorCode    String?  @map("error_code")
+  errorMessage String?  @map("error_message")
+  durationMs   Int?     @map("duration_ms")
+  confirmed    Boolean  @default(false)
+  executedAt   DateTime @default(now()) @map("executed_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  server       MCPServer    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  tool         MCPTool      @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, serverId, executedAt(sort: Desc)])
+  @@map("mcp_tool_executions")
+}
+
+model ProjectDataSourceSelection {
+  id             String              @id @default(uuid())
+  organizationId String              @map("organization_id")
+  projectId      String              @map("project_id")
+  provider       IntegrationProvider
+  isSelected     Boolean             @default(true) @map("is_selected")
+  isOptional     Boolean             @default(true) @map("is_optional")
+  isSkipped      Boolean             @default(false) @map("is_skipped")
+  selectionState String              @default("SELECTED") @map("selection_state")
+  integrationId  String?             @map("integration_id")
+  notes          String?
+  selectedById   String?             @map("selected_by_id")
+  selectedAt     DateTime            @default(now()) @map("selected_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, provider])
+  @@index([organizationId, projectId])
+  @@map("project_data_source_selections")
+}
+
+// ============================================================
+// PHASE J: KNOWLEDGE GRAPH & LONG-TERM ENGINEERING MEMORY
+// ============================================================
+
+enum KnowledgeEntityType {
+  PROJECT
+  MODULE
+  SOURCE_FILE
+  FUNCTION
+  API_ENDPOINT
+  DATABASE_ENTITY
+  DEPENDENCY
+  INFRASTRUCTURE
+  TEST
+  FINDING
+  SUGGESTION
+  SOLUTION
+  EXECUTION
+  DEPLOYMENT
+  METRIC
+}
+
+enum KnowledgeRelationType {
+  CONTAINS
+  BELONGS_TO
+  IMPORTS
+  DEPENDS_ON
+  CALLS
+  EXPOSES
+  USES
+  READS_FROM
+  WRITES_TO
+  TESTED_BY
+  AFFECTS
+  RELATED_TO
+  INTRODUCED_BY
+  RESOLVED_BY
+  DEPLOYED_IN
+  SUPPORTED_BY
+}
+
+enum KnowledgeProvenance {
+  SOURCE_VERIFIED
+  INFERRED
+  AI_SUGGESTED
+  INTEGRATION_IMPORTED
+  HUMAN_CONFIRMED
+}
+
+enum KnowledgeValidityStatus {
+  CURRENT
+  HISTORICAL
+  SUPERSEDED
+  UNVERIFIED
+  INVALIDATED
+}
+
+enum MemoryCategory {
+  ARCHITECTURE
+  ENGINEERING
+  DECISION
+  EXECUTION
+  OPERATIONAL
+  UNRESOLVED
+}
+
+model KnowledgeEntity {
+  id               String                  @id @default(uuid())
+  organizationId   String                  @map("organization_id")
+  projectId        String                  @map("project_id")
+  entityKey        String                  @map("entity_key")
+  entityType       KnowledgeEntityType     @map("entity_type")
+  name             String
+  moduleName       String?                 @map("module_name")
+  filePath         String?                 @map("file_path")
+  symbolName       String?                 @map("symbol_name")
+  layer            String?
+  contentHash      String?                 @map("content_hash")
+  commitSha        String?                 @map("commit_sha")
+  sourceRecordType String?                 @map("source_record_type")
+  sourceRecordId   String?                 @map("source_record_id")
+  provenance       KnowledgeProvenance     @default(SOURCE_VERIFIED)
+  extractionMethod String                  @default("STATIC_AST") @map("extraction_method")
+  confidence       Float                   @default(0.9)
+  validityStatus   KnowledgeValidityStatus @default(CURRENT) @map("validity_status")
+  summary          String?
+  metadata         Json                    @default("{}")
+  humanNotes       String?                 @map("human_notes")
+  firstObservedAt  DateTime                @default(now()) @map("first_observed_at")
+  lastVerifiedAt   DateTime                @default(now()) @map("last_verified_at")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
+
+  organization      Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  outgoingRelations KnowledgeRelationship[] @relation("KnowledgeSource")
+  incomingRelations KnowledgeRelationship[] @relation("KnowledgeTarget")
+
+  @@unique([projectId, entityKey])
+  @@index([organizationId, projectId, entityType])
+  @@index([projectId, filePath])
+  @@index([projectId, validityStatus])
+  @@map("knowledge_entities")
+}
+
+model KnowledgeRelationship {
+  id               String                  @id @default(uuid())
+  organizationId   String                  @map("organization_id")
+  projectId        String                  @map("project_id")
+  sourceEntityId   String                  @map("source_entity_id")
+  targetEntityId   String                  @map("target_entity_id")
+  relationType     KnowledgeRelationType   @map("relation_type")
+  provenance       KnowledgeProvenance     @default(SOURCE_VERIFIED)
+  extractionMethod String                  @default("STATIC_AST") @map("extraction_method")
+  confidence       Float                   @default(0.85)
+  validityStatus   KnowledgeValidityStatus @default(CURRENT) @map("validity_status")
+  evidenceFile     String?                 @map("evidence_file")
+  evidenceLine     Int?                    @map("evidence_line")
+  commitSha        String?                 @map("commit_sha")
+  metadata         Json                    @default("{}")
+  firstObservedAt  DateTime                @default(now()) @map("first_observed_at")
+  lastVerifiedAt   DateTime                @default(now()) @map("last_verified_at")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceEntity KnowledgeEntity @relation("KnowledgeSource", fields: [sourceEntityId], references: [id], onDelete: Cascade)
+  targetEntity KnowledgeEntity @relation("KnowledgeTarget", fields: [targetEntityId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, sourceEntityId, targetEntityId, relationType])
+  @@index([organizationId, projectId, relationType])
+  @@index([projectId, validityStatus])
+  @@map("knowledge_relationships")
+}
+
+model KnowledgeIndexSnapshot {
+  id                 String    @id @default(uuid())
+  organizationId     String    @map("organization_id")
+  projectId          String    @map("project_id")
+  repositoryId       String?   @map("repository_id")
+  mode               String    @default("FULL")
+  status             String    @default("COMPLETED")
+  commitSha          String?   @map("commit_sha")
+  previousCommitSha  String?   @map("previous_commit_sha")
+  analysisMode       String    @default("SOURCE_CODE_ONLY") @map("analysis_mode")
+  filesDiscovered    Int       @default(0) @map("files_discovered")
+  filesIndexed       Int       @default(0) @map("files_indexed")
+  filesModified      Int       @default(0) @map("files_modified")
+  filesDeleted       Int       @default(0) @map("files_deleted")
+  entitiesCount      Int       @default(0) @map("entities_count")
+  relationshipsCount Int       @default(0) @map("relationships_count")
+  fileHashes         Json      @default("{}") @map("file_hashes")
+  summary            String?
+  limitations        Json      @default("[]")
+  errorMessage       String?   @map("error_message")
+  startedAt          DateTime  @default(now()) @map("started_at")
+  completedAt        DateTime? @map("completed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, createdAt(sort: Desc)])
+  @@map("knowledge_index_snapshots")
+}
+
+model EngineeringMemory {
+  id                 String                  @id @default(uuid())
+  organizationId     String                  @map("organization_id")
+  projectId          String                  @map("project_id")
+  memoryKey          String                  @map("memory_key")
+  category           MemoryCategory
+  memoryType         String                  @map("memory_type")
+  title              String
+  content            Json                    @default("{}")
+  relatedEntityKeys  Json                    @default("[]") @map("related_entity_keys")
+  relatedFilePaths   Json                    @default("[]") @map("related_file_paths")
+  moduleName         String?                 @map("module_name")
+  provenance         KnowledgeProvenance     @default(SOURCE_VERIFIED)
+  confidence         Float                   @default(0.85)
+  verificationStatus String                  @default("VERIFIED") @map("verification_status")
+  validityStatus     KnowledgeValidityStatus @default(CURRENT) @map("validity_status")
+  commitSha          String?                 @map("commit_sha")
+  loopId             String?                 @map("loop_id")
+  suggestionId       String?                 @map("suggestion_id")
+  solutionId         String?                 @map("solution_id")
+  executionId        String?                 @map("execution_id")
+  taskId             String?                 @map("task_id")
+  reflectionId       String?                 @map("reflection_id")
+  humanCorrections   Json                    @default("[]") @map("human_corrections")
+  supersededById     String?                 @map("superseded_by_id")
+  metadata           Json                    @default("{}")
+  firstObservedAt    DateTime                @default(now()) @map("first_observed_at")
+  lastConfirmedAt    DateTime                @default(now()) @map("last_confirmed_at")
+  createdAt          DateTime                @default(now()) @map("created_at")
+  updatedAt          DateTime                @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, memoryKey])
+  @@index([organizationId, projectId, category])
+  @@index([projectId, validityStatus])
+  @@index([projectId, moduleName])
+  @@map("engineering_memories")
+}

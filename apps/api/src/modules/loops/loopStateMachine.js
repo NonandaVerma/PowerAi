@@ -1,0 +1,40 @@
+import { BadRequestError } from '../../middleware/errorHandler.js';
+
+/**
+ * Valid finite-state transitions for Persistent Improvement Loops.
+ */
+export const VALID_LOOP_TRANSITIONS = Object.freeze({
+  DRAFT: ['ACTIVE', 'PAUSED', 'ARCHIVED'],
+  ACTIVE: ['MONITORING', 'ISSUE_DETECTED', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  MONITORING: ['ISSUE_DETECTED', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  ISSUE_DETECTED: ['INVESTIGATING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  INVESTIGATING: ['SOLUTION_PENDING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  SOLUTION_PENDING: ['BUILDING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  BUILDING: ['TESTING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  TESTING: ['AWAITING_APPROVAL', 'BUILDING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  AWAITING_APPROVAL: ['PR_OPEN', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  PR_OPEN: ['DEPLOYMENT_PENDING', 'REFLECTION_PENDING', 'REFLECTING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  DEPLOYMENT_PENDING: ['DEPLOYMENT_TRACKING', 'REFLECTION_PENDING', 'REFLECTING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  DEPLOYMENT_TRACKING: ['REFLECTION_PENDING', 'REFLECTING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  REFLECTION_PENDING: ['REFLECTING', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  REFLECTING: ['REFLECTION_COMPLETED', 'SUCCESSFUL', 'ISSUE_DETECTED', 'MONITORING', 'FAILED', 'ARCHIVED'],
+  REFLECTION_COMPLETED: ['SUCCESSFUL', 'ISSUE_DETECTED', 'MONITORING', 'PAUSED', 'FAILED', 'ARCHIVED'],
+  SUCCESSFUL: ['MONITORING', 'PAUSED', 'ARCHIVED'],
+  PAUSED: ['ACTIVE', 'MONITORING', 'ARCHIVED'],
+  FAILED: ['ACTIVE', 'MONITORING', 'PAUSED', 'ARCHIVED'],
+  ARCHIVED: [],
+});
+
+export function canTransitionLoop(fromStatus, toStatus) {
+  if (fromStatus === toStatus) return true;
+  const allowed = VALID_LOOP_TRANSITIONS[fromStatus] || [];
+  return allowed.includes(toStatus);
+}
+
+export function assertValidLoopTransition(fromStatus, toStatus) {
+  if (!canTransitionLoop(fromStatus, toStatus)) {
+    throw new BadRequestError(
+      `Invalid improvement loop transition from ${fromStatus} to ${toStatus}`
+    );
+  }
+}

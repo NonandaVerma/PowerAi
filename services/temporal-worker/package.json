@@ -1,0 +1,29 @@
+{
+  "name": "@powerai/temporal-worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/workers/main.ts",
+    "start": "node dist/workers/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@powerai/shared-schemas": "*",
+    "@prisma/client": "^5.22.0",
+    "@temporalio/activity": "^1.11.7",
+    "@temporalio/client": "^1.11.7",
+    "@temporalio/worker": "^1.11.7",
+    "@temporalio/workflow": "^1.11.7",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.4.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "^1.11.7",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

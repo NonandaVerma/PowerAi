@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Next.js / Builds
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Runtime workspaces / cloned repos
+workspaces/
+tmp/
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

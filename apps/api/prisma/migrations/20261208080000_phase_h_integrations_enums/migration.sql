@@ -1,0 +1,10 @@
+-- Phase H: Extend IntegrationProvider and IntegrationStatus enums
+
+ALTER TYPE "IntegrationProvider" ADD VALUE IF NOT EXISTS 'VERCEL';
+ALTER TYPE "IntegrationProvider" ADD VALUE IF NOT EXISTS 'PROMETHEUS';
+ALTER TYPE "IntegrationProvider" ADD VALUE IF NOT EXISTS 'SLACK';
+
+ALTER TYPE "IntegrationStatus" ADD VALUE IF NOT EXISTS 'NOT_CONFIGURED';
+ALTER TYPE "IntegrationStatus" ADD VALUE IF NOT EXISTS 'CONFIGURED';
+ALTER TYPE "IntegrationStatus" ADD VALUE IF NOT EXISTS 'CONNECTING';
+ALTER TYPE "IntegrationStatus" ADD VALUE IF NOT EXISTS 'DEGRADED';

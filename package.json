@@ -1,0 +1,23 @@
+{
+  "name": "powerai-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PowerAI Software Engineering & Lifecycle Intelligence Platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/temporal-worker"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:worker": "npm --workspace=services/temporal-worker run dev",
+    "test:api": "npm --workspace=apps/api test",
+    "test:worker": "npm --workspace=services/temporal-worker test",
+    "test:web": "npm --workspace=apps/web test",
+    "build:web": "npm --workspace=apps/web run build",
+    "prisma:generate": "npm --workspace=apps/api run prisma:generate",
+    "prisma:migrate": "npm --workspace=apps/api run prisma:migrate",
+    "prisma:seed": "npm --workspace=apps/api run db:seed"
+  }
+}
